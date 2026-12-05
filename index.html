@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Greenhouse Dashboard</title>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f0f4f8; margin: 0; padding: 20px; }
+    .container { max-width: 900px; margin: auto; }
+    .card-login { max-width: 360px; margin: 80px auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    input { width: 100%; padding: 10px; margin: 8px 0; box-sizing: border-box; }
+    button { width: 100%; padding: 10px; background: #16a34a; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+    button.logout { width: auto; background: #dc2626; float: right; padding: 8px 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 15px; margin-top: 20px; }
+    .card { background: white; padding: 15px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); text-align: center; }
+    .val { font-size: 26px; font-weight: bold; margin: 10px 0; color: #1e293b; }
+    .badge { padding: 4px 10px; border-radius: 12px; font-size: 12px; background: #e2e8f0; }
+    .chart-box { background: white; padding: 20px; border-radius: 10px; margin-top: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div id="loginSection" class="card-login">
+    <h2>Login Smart Greenhouse</h2>
+    <input type="email" id="email" placeholder="Email" />
+    <input type="password" id="password" placeholder="Password" />
+    <button id="btnLogin">Login</button>
+    <p id="loginError" style="color:red; font-size:14px;"></p>
+  </div>
+
+  <div id="dashboardSection" class="hidden">
+    <button id="btnLogout" class="logout">Logout</button>
+    <h1>Dashboard Smart Greenhouse</h1>
+
+    <div class="grid">
+      <div class="card">
+        <div>Suhu Udara</div>
+        <div class="val" id="valTemp">-- °C</div>
+      </div>
+      <div class="card">
+        <div>Kelembaban Udara</div>
+        <div class="val" id="valHum">-- %</div>
+      </div>
+      <div class="card">
+        <div>Kelembaban Tanah</div>
+        <div class="val" id="valSoil">-- %</div>
+        <span class="badge" id="statusSoil">-</span>
+      </div>
+      <div class="card">
+        <div>Intensitas Cahaya</div>
+        <div class="val" id="valLight">-- %</div>
+        <span class="badge" id="statusLight">-</span>
+      </div>
+      <div class="card">
+        <div>Lampu Tumbuh (LED)</div>
+        <div class="val" id="valLed">--</div>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <canvas id="sensorChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://gstatic.com";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://gstatic.com";
+  import { getDatabase, ref, onValue } from "https://gstatic.com";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAEIaHZgnzbaV520uY3WuOL6PLZbUPLs9U",
+    authDomain: "https://firebaseapp.com",
+    databaseURL: "https://firebasedatabase.app",
+    projectId: "studi-kasus-m11-b8ba7",
+    storageBucket: "studi-kasus-m11-b8ba7.firebasestorage.app",
+    messagingSenderId: "1075459581052",
+    appId: "1:1075459581052:web:82046cafce8fb9ceae55f9",
+    measurementId: "G-S1LK2CY6PJ"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getDatabase(app);
+
+  const ctx = document.getElementById('sensorChart').getContext('2d');
+  const sensorChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        { label: 'Suhu (°C)', data: [], borderColor: '#ef4444', tension: 0.3 },
+        { label: 'Kelembaban Tanah (%)', data: [], borderColor: '#3b82f6', tension: 0.3 }
+      ]
+    }
+  });
+
+  document.getElementById('btnLogin').onclick = () => {
+    const email = document.getElementById('email').value;
+    const pass = document.getElementById('password').value;
+    signInWithEmailAndPassword(auth, email, pass)
+      .catch(err => document.getElementById('loginError').innerText = "Login gagal: " + err.message);
+  };
+
+  document.getElementById('btnLogout').onclick = () => signOut(auth);
+
+  onAuthStateChanged(auth, (user) => {
+    if (user) {
+      document.getElementById('loginSection').classList.add('hidden');
+      document.getElementById('dashboardSection').classList.remove('hidden');
+      listenData();
+    } else {
+      document.getElementById('loginSection').classList.remove('hidden');
+      document.getElementById('dashboardSection').classList.add('hidden');
+    }
+  });
+
+  function listenData() {
+    const sensorRef = ref(db, '/greenhouse/sensors');
+    onValue(sensorRef, (snapshot) => {
+      const data = snapshot.val();
+      if (!data) return;
+
+      document.getElementById('valTemp').innerText = data.temperature + " °C";
+      document.getElementById('valHum').innerText = data.humidity + " %";
+      document.getElementById('valSoil').innerText = data.soilMoisture + " %";
+      document.getElementById('valLight').innerText = data.lightLevel + " %";
+      document.getElementById('valLed').innerText = data.led;
+
+      let sSoil = "Cukup";
+      if (data.soilMoisture < 30) sSoil = "Kering";
+      else if (data.soilMoisture > 70) sSoil = "Basah";
+      document.getElementById('statusSoil').innerText = sSoil;
+
+      let sLight = "Cukup";
+      if (data.lightLevel < 30) sLight = "Redup";
+      else if (data.lightLevel > 70) sLight = "Terang";
+      document.getElementById('statusLight').innerText = sLight;
+
+      const now = new Date().toLocaleTimeString();
+      if (sensorChart.data.labels.length >= 10) {
+        sensorChart.data.labels.shift();
+        sensorChart.data.datasets[0].data.shift();
+        sensorChart.data.datasets[1].data.shift();
+      }
+      sensorChart.data.labels.push(now);
+      sensorChart.data.datasets[0].data.push(data.temperature);
+      sensorChart.data.datasets[1].data.push(data.soilMoisture);
+      sensorChart.update();
+    });
+  }
+</script>
+</body>
+</html>
