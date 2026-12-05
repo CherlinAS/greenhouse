@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Smart Greenhouse Dashboard</title>
-  <script src="https://jsdelivr.net"></script>
   <style>
     body { font-family: Arial, sans-serif; background: #f0f4f8; margin: 0; padding: 20px; }
     .container { max-width: 900px; margin: auto; }
@@ -66,98 +65,114 @@
   </div>
 </div>
 
-<script type="module">
-  import { initializeApp } from "https://gstatic.com";
-  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://gstatic.com";
-  import { getDatabase, ref, onValue } from "https://gstatic.com";
-
-  const firebaseConfig = {
-    apiKey: "AIzaSyAEIaHZgnzbaV520uY3WuOL6PLZbUPLs9U",
-    authDomain: "https://firebaseapp.com",
-    databaseURL: "https://firebasedatabase.app",
-    projectId: "studi-kasus-m11-b8ba7",
-    storageBucket: "studi-kasus-m11-b8ba7.firebasestorage.app",
-    messagingSenderId: "1075459581052",
-    appId: "1:1075459581052:web:82046cafce8fb9ceae55f9",
-    measurementId: "G-S1LK2CY6PJ"
-  };
-
-  const app = initializeApp(firebaseConfig);
-  const auth = getAuth(app);
-  const db = getDatabase(app);
-
-  const ctx = document.getElementById('sensorChart').getContext('2d');
-  const sensorChart = new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels: [],
-      datasets: [
-        { label: 'Suhu (°C)', data: [], borderColor: '#ef4444', tension: 0.3 },
-        { label: 'Kelembaban Tanah (%)', data: [], borderColor: '#3b82f6', tension: 0.3 }
-      ]
-    }
-  });
-
-  document.getElementById('btnLogin').onclick = () => {
-    const email = document.getElementById('email').value;
-    const pass = document.getElementById('password').value;
-    document.getElementById('loginError').innerText = "Memproses login...";
-    signInWithEmailAndPassword(auth, email, pass)
-      .then(() => {
-        document.getElementById('loginError').innerText = "";
-      })
-      .catch(err => {
-        document.getElementById('loginError').innerText = "Login gagal: " + err.message;
-      });
-  };
-
-  document.getElementById('btnLogout').onclick = () => signOut(auth);
-
-  onAuthStateChanged(auth, (user) => {
-    if (user) {
-      document.getElementById('loginSection').classList.add('hidden');
-      document.getElementById('dashboardSection').classList.remove('hidden');
-      listenData();
-    } else {
-      document.getElementById('loginSection').classList.remove('hidden');
-      document.getElementById('dashboardSection').classList.add('hidden');
-    }
-  });
-
-  function listenData() {
-    const sensorRef = ref(db, '/greenhouse/sensors');
-    onValue(sensorRef, (snapshot) => {
-      const data = snapshot.val();
-      if (!data) return;
-
-      document.getElementById('valTemp').innerText = data.temperature + " °C";
-      document.getElementById('valHum').innerText = data.humidity + " %";
-      document.getElementById('valSoil').innerText = data.soilMoisture + " %";
-      document.getElementById('valLight').innerText = data.lightLevel + " %";
-      document.getElementById('valLed').innerText = data.led;
-
-      let sSoil = "Cukup";
-      if (data.soilMoisture < 30) sSoil = "Kering";
-      else if (data.soilMoisture > 70) sSoil = "Basah";
-      document.getElementById('statusSoil').innerText = sSoil;
-
-      let sLight = "Cukup";
-      if (data.lightLevel < 30) sLight = "Redup";
-      else if (data.lightLevel > 70) sLight = "Terang";
-      document.getElementById('statusLight').innerText = sLight;
-
-      const now = new Date().toLocaleTimeString();
-      if (sensorChart.data.labels.length >= 10) {
-        sensorChart.data.labels.shift();
-        sensorChart.data.datasets[0].data.shift();
-        sensorChart.data.datasets[1].data.shift();
-      }
-      sensorChart.data.labels.push(now);
-      sensorChart.data.datasets[0].data.push(data.temperature);
-      sensorChart.data.datasets[1].data.push(data.soilMoisture);
-      sensorChart.update();
+<script>
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
     });
   }
+
+  async function initApp() {
+    const cdnChart = "https:/" + "/cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js";
+    const fbBase = "https:/" + "/https://gstatic.com";
+
+    await loadScript(cdnChart);
+    await loadScript(fbBase + "firebase-app-compat.js");
+    await loadScript(fbBase + "firebase-auth-compat.js");
+    await loadScript(fbBase + "firebase-database-compat.js");
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAEIaHZgnzbaV520uY3WuOL6PLZbUPLs9U",
+      authDomain: "studi-kasus-m11-b8ba7" + ".firebaseapp.com",
+      databaseURL: "https:/" + "/studi-kasus-m11-b8ba7-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "studi-kasus-m11-b8ba7",
+      storageBucket: "studi-kasus-m11-b8ba7" + ".firebasestorage.app",
+      messagingSenderId: "1075459581052",
+      appId: "1:1075459581052:web:82046cafce8fb9ceae55f9"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.database();
+
+    const ctx = document.getElementById('sensorChart').getContext('2d');
+    const sensorChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [
+          { label: 'Suhu (°C)', data: [], borderColor: '#ef4444', tension: 0.3 },
+          { label: 'Kelembaban Tanah (%)', data: [], borderColor: '#3b82f6', tension: 0.3 }
+        ]
+      }
+    });
+
+    document.getElementById('btnLogin').onclick = () => {
+      const email = document.getElementById('email').value;
+      const pass = document.getElementById('password').value;
+      document.getElementById('loginError').innerText = "Memproses login...";
+      auth.signInWithEmailAndPassword(email, pass)
+        .then(() => {
+          document.getElementById('loginError').innerText = "";
+        })
+        .catch(err => {
+          document.getElementById('loginError').innerText = "Login gagal: " + err.message;
+        });
+    };
+
+    document.getElementById('btnLogout').onclick = () => auth.signOut();
+
+    auth.onAuthStateChanged((user) => {
+      if (user) {
+        document.getElementById('loginSection').classList.add('hidden');
+        document.getElementById('dashboardSection').classList.remove('hidden');
+        listenData();
+      } else {
+        document.getElementById('loginSection').classList.remove('hidden');
+        document.getElementById('dashboardSection').classList.add('hidden');
+      }
+    });
+
+    function listenData() {
+      db.ref('/greenhouse/sensors').on('value', (snapshot) => {
+        const data = snapshot.val();
+        if (!data) return;
+
+        document.getElementById('valTemp').innerText = data.temperature + " °C";
+        document.getElementById('valHum').innerText = data.humidity + " %";
+        document.getElementById('valSoil').innerText = data.soilMoisture + " %";
+        document.getElementById('valLight').innerText = data.lightLevel + " %";
+        document.getElementById('valLed').innerText = data.led;
+
+        let sSoil = "Cukup";
+        if (data.soilMoisture < 30) sSoil = "Kering";
+        else if (data.soilMoisture > 70) sSoil = "Basah";
+        document.getElementById('statusSoil').innerText = sSoil;
+
+        let sLight = "Cukup";
+        if (data.lightLevel < 30) sLight = "Redup";
+        else if (data.lightLevel > 70) sLight = "Terang";
+        document.getElementById('statusLight').innerText = sLight;
+
+        const now = new Date().toLocaleTimeString();
+        if (sensorChart.data.labels.length >= 10) {
+          sensorChart.data.labels.shift();
+          sensorChart.data.datasets[0].data.shift();
+          sensorChart.data.datasets[1].data.shift();
+        }
+        sensorChart.data.labels.push(now);
+        sensorChart.data.datasets[0].data.push(data.temperature);
+        sensorChart.data.datasets[1].data.push(data.soilMoisture);
+        sensorChart.update();
+      });
+    }
+  }
+
+  initApp();
 </script>
 </body>
 </html>
