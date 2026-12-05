@@ -10,6 +10,7 @@
     .card-login { max-width: 360px; margin: 80px auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
     input { width: 100%; padding: 10px; margin: 8px 0; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 5px; }
     button { width: 100%; padding: 10px; background: #16a34a; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
     button.logout { width: auto; background: #dc2626; float: right; padding: 8px 16px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 15px; margin-top: 20px; }
     .card { background: white; padding: 15px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); text-align: center; }
@@ -26,7 +27,7 @@
     <h2>Login Smart Greenhouse</h2>
     <input type="email" id="email" placeholder="Email" />
     <input type="password" id="password" placeholder="Password" />
-    <button id="btnLogin">Login</button>
+    <button id="btnLogin" disabled>Memuat sistem...</button>
     <p id="loginError" style="color:red; font-size:14px;"></p>
   </div>
 
@@ -71,104 +72,116 @@
       const s = document.createElement('script');
       s.src = src;
       s.onload = resolve;
-      s.onerror = reject;
+      s.onerror = () => reject(new Error("Gagal memuat: " + src));
       document.head.appendChild(s);
     });
   }
 
   async function initApp() {
-    const cdnChart = "https:/" + "/cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js";
-    const fbBase = "https:/" + "/https://gstatic.com";
+    const btnLogin = document.getElementById('btnLogin');
+    const errText = document.getElementById('loginError');
 
-    await loadScript(cdnChart);
-    await loadScript(fbBase + "firebase-app-compat.js");
-    await loadScript(fbBase + "firebase-auth-compat.js");
-    await loadScript(fbBase + "firebase-database-compat.js");
+    try {
+      const proto = "https:/" + "/";
+      const cdnChart = proto + "cdn." + "jsdelivr.net" + "/npm/chart.js@4.4.1/dist/chart.umd.min.js";
+      const fbBase = proto + "www." + "gstatic.com" + "/firebasejs/10.12.2/";
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyAEIaHZgnzbaV520uY3WuOL6PLZbUPLs9U",
-      authDomain: "studi-kasus-m11-b8ba7" + ".firebaseapp.com",
-      databaseURL: "https:/" + "/studi-kasus-m11-b8ba7-default-rtdb.asia-southeast1.firebasedatabase.app",
-      projectId: "studi-kasus-m11-b8ba7",
-      storageBucket: "studi-kasus-m11-b8ba7" + ".firebasestorage.app",
-      messagingSenderId: "1075459581052",
-      appId: "1:1075459581052:web:82046cafce8fb9ceae55f9"
-    };
+      await loadScript(cdnChart);
+      await loadScript(fbBase + "firebase-app-compat.js");
+      await loadScript(fbBase + "firebase-auth-compat.js");
+      await loadScript(fbBase + "firebase-database-compat.js");
 
-    firebase.initializeApp(firebaseConfig);
-    const auth = firebase.auth();
-    const db = firebase.database();
+      const firebaseConfig = {
+        apiKey: "AIzaSyAEIaHZgnzbaV520uY3WuOL6PLZbUPLs9U",
+        authDomain: "studi-kasus-m11-b8ba7" + ".firebaseapp.com",
+        databaseURL: proto + "studi-kasus-m11-b8ba7-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "studi-kasus-m11-b8ba7",
+        storageBucket: "studi-kasus-m11-b8ba7" + ".firebasestorage.app",
+        messagingSenderId: "1075459581052",
+        appId: "1:1075459581052:web:82046cafce8fb9ceae55f9"
+      };
 
-    const ctx = document.getElementById('sensorChart').getContext('2d');
-    const sensorChart = new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels: [],
-        datasets: [
-          { label: 'Suhu (°C)', data: [], borderColor: '#ef4444', tension: 0.3 },
-          { label: 'Kelembaban Tanah (%)', data: [], borderColor: '#3b82f6', tension: 0.3 }
-        ]
-      }
-    });
+      firebase.initializeApp(firebaseConfig);
+      const auth = firebase.auth();
+      const db = firebase.database();
 
-    document.getElementById('btnLogin').onclick = () => {
-      const email = document.getElementById('email').value;
-      const pass = document.getElementById('password').value;
-      document.getElementById('loginError').innerText = "Memproses login...";
-      auth.signInWithEmailAndPassword(email, pass)
-        .then(() => {
-          document.getElementById('loginError').innerText = "";
-        })
-        .catch(err => {
-          document.getElementById('loginError').innerText = "Login gagal: " + err.message;
-        });
-    };
+      btnLogin.disabled = false;
+      btnLogin.innerText = "Login";
 
-    document.getElementById('btnLogout').onclick = () => auth.signOut();
-
-    auth.onAuthStateChanged((user) => {
-      if (user) {
-        document.getElementById('loginSection').classList.add('hidden');
-        document.getElementById('dashboardSection').classList.remove('hidden');
-        listenData();
-      } else {
-        document.getElementById('loginSection').classList.remove('hidden');
-        document.getElementById('dashboardSection').classList.add('hidden');
-      }
-    });
-
-    function listenData() {
-      db.ref('/greenhouse/sensors').on('value', (snapshot) => {
-        const data = snapshot.val();
-        if (!data) return;
-
-        document.getElementById('valTemp').innerText = data.temperature + " °C";
-        document.getElementById('valHum').innerText = data.humidity + " %";
-        document.getElementById('valSoil').innerText = data.soilMoisture + " %";
-        document.getElementById('valLight').innerText = data.lightLevel + " %";
-        document.getElementById('valLed').innerText = data.led;
-
-        let sSoil = "Cukup";
-        if (data.soilMoisture < 30) sSoil = "Kering";
-        else if (data.soilMoisture > 70) sSoil = "Basah";
-        document.getElementById('statusSoil').innerText = sSoil;
-
-        let sLight = "Cukup";
-        if (data.lightLevel < 30) sLight = "Redup";
-        else if (data.lightLevel > 70) sLight = "Terang";
-        document.getElementById('statusLight').innerText = sLight;
-
-        const now = new Date().toLocaleTimeString();
-        if (sensorChart.data.labels.length >= 10) {
-          sensorChart.data.labels.shift();
-          sensorChart.data.datasets[0].data.shift();
-          sensorChart.data.datasets[1].data.shift();
+      const ctx = document.getElementById('sensorChart').getContext('2d');
+      const sensorChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: [],
+          datasets: [
+            { label: 'Suhu (°C)', data: [], borderColor: '#ef4444', tension: 0.3 },
+            { label: 'Kelembaban Tanah (%)', data: [], borderColor: '#3b82f6', tension: 0.3 }
+          ]
         }
-        sensorChart.data.labels.push(now);
-        sensorChart.data.datasets[0].data.push(data.temperature);
-        sensorChart.data.datasets[1].data.push(data.soilMoisture);
-        sensorChart.update();
       });
+
+      btnLogin.onclick = () => {
+        const email = document.getElementById('email').value.trim();
+        const pass = document.getElementById('password').value;
+        errText.innerText = "Memproses login...";
+        auth.signInWithEmailAndPassword(email, pass)
+          .then(() => {
+            errText.innerText = "";
+          })
+          .catch(err => {
+            errText.innerText = "Login gagal: " + err.message;
+          });
+      };
+
+      document.getElementById('btnLogout').onclick = () => auth.signOut();
+
+      auth.onAuthStateChanged((user) => {
+        if (user) {
+          document.getElementById('loginSection').classList.add('hidden');
+          document.getElementById('dashboardSection').classList.remove('hidden');
+          listenData();
+        } else {
+          document.getElementById('loginSection').classList.remove('hidden');
+          document.getElementById('dashboardSection').classList.add('hidden');
+        }
+      });
+
+      function listenData() {
+        db.ref('/greenhouse/sensors').on('value', (snapshot) => {
+          const data = snapshot.val();
+          if (!data) return;
+
+          document.getElementById('valTemp').innerText = data.temperature + " °C";
+          document.getElementById('valHum').innerText = data.humidity + " %";
+          document.getElementById('valSoil').innerText = data.soilMoisture + " %";
+          document.getElementById('valLight').innerText = data.lightLevel + " %";
+          document.getElementById('valLed').innerText = data.led;
+
+          let sSoil = "Cukup";
+          if (data.soilMoisture < 30) sSoil = "Kering";
+          else if (data.soilMoisture > 70) sSoil = "Basah";
+          document.getElementById('statusSoil').innerText = sSoil;
+
+          let sLight = "Cukup";
+          if (data.lightLevel < 30) sLight = "Redup";
+          else if (data.lightLevel > 70) sLight = "Terang";
+          document.getElementById('statusLight').innerText = sLight;
+
+          const now = new Date().toLocaleTimeString();
+          if (sensorChart.data.labels.length >= 10) {
+            sensorChart.data.labels.shift();
+            sensorChart.data.datasets[0].data.shift();
+            sensorChart.data.datasets[1].data.shift();
+          }
+          sensorChart.data.labels.push(now);
+          sensorChart.data.datasets[0].data.push(data.temperature);
+          sensorChart.data.datasets[1].data.push(data.soilMoisture);
+          sensorChart.update();
+        });
+      }
+    } catch (e) {
+      btnLogin.innerText = "Error Memuat";
+      errText.innerText = e.message;
     }
   }
 
