@@ -9,7 +9,7 @@
     body { font-family: Arial, sans-serif; background: #f0f4f8; margin: 0; padding: 20px; }
     .container { max-width: 900px; margin: auto; }
     .card-login { max-width: 360px; margin: 80px auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
-    input { width: 100%; padding: 10px; margin: 8px 0; box-sizing: border-box; }
+    input { width: 100%; padding: 10px; margin: 8px 0; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 5px; }
     button { width: 100%; padding: 10px; background: #16a34a; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
     button.logout { width: auto; background: #dc2626; float: right; padding: 8px 16px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 15px; margin-top: 20px; }
@@ -101,8 +101,14 @@
   document.getElementById('btnLogin').onclick = () => {
     const email = document.getElementById('email').value;
     const pass = document.getElementById('password').value;
+    document.getElementById('loginError').innerText = "Memproses login...";
     signInWithEmailAndPassword(auth, email, pass)
-      .catch(err => document.getElementById('loginError').innerText = "Login gagal: " + err.message);
+      .then(() => {
+        document.getElementById('loginError').innerText = "";
+      })
+      .catch(err => {
+        document.getElementById('loginError').innerText = "Login gagal: " + err.message;
+      });
   };
 
   document.getElementById('btnLogout').onclick = () => signOut(auth);
